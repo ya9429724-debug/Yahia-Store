@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>لوحة البائع</title>
+<style>
+:root{--p:#5b2bd6;--pd:#3b1797;--y:#ffd12e;--bg:#f4f2fb;--c:#fff;--t:#1d1836;--m:#726d8a;--l:#e7e3f5;--g:#119c62;--r:#d93a4e}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Segoe UI,Tahoma,sans-serif;background:var(--bg);color:var(--t)}
+header{background:linear-gradient(120deg,var(--pd),var(--p) 60%,#8a4df0);color:#fff;padding:22px 16px 62px}
+.wrap{max-width:1100px;margin:auto}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:1.6rem}
+#conn{background:#ffffff26;border-radius:50px;padding:6px 14px;font-size:.9rem}
+button,.btn{font:inherit;font-weight:700;border:0;border-radius:12px;padding:10px 16px;cursor:pointer;background:var(--l);color:var(--pd);text-decoration:none;display:inline-block;transition:transform .12s,filter .12s}
+button:hover,.btn:hover{transform:translateY(-2px);filter:brightness(1.05)}
+button:focus-visible,.btn:focus-visible{outline:3px solid var(--y)}
+.pri{background:var(--p);color:#fff}.yel{background:var(--y);color:#2b1a00}.grn{background:#dcf5e9;color:var(--g)}.red{background:#fde4e8;color:var(--r)}
+main{max-width:1100px;margin:-42px auto 60px;padding:0 14px}
+nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;background:var(--c);padding:10px;border-radius:18px;box-shadow:0 8px 28px #3b179722}
+nav button.on{background:var(--p);color:#fff}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:16px 0}
+.stat,.card{background:var(--c);border-radius:18px;padding:16px;box-shadow:0 3px 14px #3b179712}
+.stat b{display:block;font-size:1.7rem;color:var(--p)}.stat span,.muted{color:var(--m)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0;align-items:center}
+input,select,textarea{font:inherit;padding:10px 12px;border:2px solid var(--l);border-radius:12px;background:#fff;color:var(--t);width:100%}
+.bar input,.bar select{width:auto;flex:1;min-width:150px}
+label{display:block;font-weight:700;margin:10px 0 4px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+.pimg{height:160px;border-radius:12px;background:var(--bg) center/contain no-repeat;margin-bottom:10px;display:grid;place-items:center;font-size:3rem}
+.price{color:var(--p);font-weight:800;font-size:1.2rem}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.order{margin-bottom:12px}.order pre{font:inherit;white-space:pre-wrap;background:var(--bg);border-radius:12px;padding:10px;margin:8px 0}
+.tag{background:var(--y);border-radius:50px;padding:2px 12px;font-weight:700;font-size:.85rem}
+.head{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+dialog{border:0;border-radius:20px;padding:20px;width:min(520px,94vw);margin:auto}dialog::backdrop{background:#1d183699}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--t);color:#fff;padding:12px 20px;border-radius:14px;display:none;z-index:9;max-width:92vw;text-align:center}
+</style>
+</head>
+<body>
+<header><div class="wrap top">
+  <h1>🛍️ لوحة البائع</h1>
+  <span id="conn">⏳ جاري الاتصال…</span>
+  <div class="row" style="margin:0">
+    <a class="btn yel" id="storeLink" target="_blank">👁️ فتح المتجر</a>
+    <button id="copyStore">🔗 نسخ رابط المتجر</button>
+    <button id="reload">🔄 تحديث</button>
+  </div>
+</div></header>
+<main>
+  <nav id="nav">
+    <button data-v="home">🏠 الرئيسية</button><button data-v="products">📦 المنتجات</button>
+    <button data-v="orders">🛒 الطلبات</button><button data-v="customers">👥 العملاء</button>
+    <button data-v="returns">↩️ المرتجعات</button><button data-v="settings">⚙️ الإعدادات</button>
+  </nav>
+  <section id="view"></section>
+</main>
+<dialog id="dlg"><form id="form">
+  <h2 id="dlgTitle"></h2>
+  <label>اسم المنتج<input name="name" required></label>
+  <label>السعر بالجنيه<input name="price" type="number" min="1" step="any" required></label>
+  <label>القسم<input name="cat" list="cats" placeholder="عام"></label><datalist id="cats"></datalist>
+  <label>الوصف<textarea name="desc" rows="3"></textarea></label>
+  <label>صورة المنتج<input name="file" type="file" accept="image/*"></label>
+  <label>أو رابط صورة<input name="img" dir="ltr"></label>
+  <div class="row"><button class="pri" id="saveBtn">💾 حفظ المنتج</button><button type="button" id="cancel">إلغاء</button></div>
+</form></dialog>
+<div id="toast" role="status"></div>
+<script>document.write('<script src="config.js?v='+Date.now()+'"><\/script>')</script>
+<script>
+const $=s=>document.querySelector(s);
+const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const get=k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}};
+const set=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+const cfgApi=(window.API_URL||'').trim();
+let API=get('store_api')||cfgApi, KEY=get('store_key');
+const STORE=(window.STORE_URL||'').trim()||new URL('./',location.href).href;
+let view='home',products=[],orders=[],returns=[],info={},q='',filter='';
+const OS=['جديد','قيد التجهيز','تم الشحن','خرج للتوصيل','تم التسليم','ملغي'];
+const RS=['قيد المراجعة','تمت الموافقة','مرفوض','تم استلام المنتج','تم رد المبلغ'];
+
+function takeKey(){const m=location.hash.match(/^#key=(.+)$/);if(!m)return;try{KEY=decodeURIComponent(m[1])}catch(e){KEY=m[1]}set('store_key',KEY);history.replaceState(null,'',location.pathname+location.search)}
+function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(e.h);e.h=setTimeout(()=>e.style.display='none',4000)}
+const goodUrl=u=>/^https:\/\/script\.google\.com\/(a\/)?macros\/.+\/exec$/.test(u);
+function why(e){
+  if(!API)return 'رابط السيرفر غير موجود. افتح الإعدادات والصق رابط /exec';
+  if(!goodUrl(API))return 'رابط السيرفر غير صحيح: لازم يبدأ بـ https://script.google.com/macros/ وآخره /exec';
+  if(e.message==='unauthorized')return 'كلمة سر البائع لا تطابق ADMIN_KEY في Apps Script';
+  if(e.name==='TypeError'||e.name==='SyntaxError')return 'السيرفر لا يرد: تأكد من النشر بـ Who has access = Anyone ومن تشغيل setup';
+  return e.message;
+}
+async function parse(r){const j=await r.json();if(!j.ok)throw new Error(j.error||'خطأ');return j}
+async function call(msg){
+  if(!goodUrl(API))throw new Error('bad url');
+  return parse(await fetch(API,{method:'POST',body:JSON.stringify({...msg,key:KEY})}));
+}
+async function load(){
+  const c=$('#conn');c.textContent='⏳ جاري الاتصال…';
+  try{
+    if(!goodUrl(API))throw new Error('bad url');
+    products=(await parse(await fetch(API+'?action=products&t='+Date.now()))).products;
+    const o=await call({action:'adminOrders'});orders=o.rows;info=o.info||{};
+    returns=(await call({action:'adminReturns'})).rows;
+    c.textContent='🟢 متصل بالسيرفر';
+  }catch(e){c.textContent='🔴 غير متصل';toast(why(e))}
+  render();
+}
+const live=()=>orders.filter(o=>o[13]!=='ملغي');
+function customers(){
+  const m={};orders.forEach(o=>{const k=String(o[3]).replace(/\D/g,'').slice(-10);
+    const c=m[k]||(m[k]={name:o[2],phone:'0'+k,n:0,total:0,gov:o[4]});if(o[13]!=='ملغي'){c.n++;c.total+=Number(o[11])||0}});
+  return Object.values(m);
+}
+const match=(...a)=>!q||a.join(' ').toLowerCase().includes(q.toLowerCase());
+const wa=p=>'https://wa.me/20'+String(p).replace(/\D/g,'').slice(-10);
+const opts=(l,v)=>l.map(x=>`<option ${x===v?'selected':''}>${x}</option>`).join('');
+const searchBar=(extra='')=>`<div class="bar"><input id="q" placeholder="🔍 بحث…" value="${esc(q)}">${extra}</div><div id="list"></div>`;
+const empty=t=>`<div class="card muted">${t}</div>`;
+
+function orderCard(o){return `<div class="card order" data-id="${esc(o[0])}" data-k="orders">
+  <div class="head"><b>${esc(o[0])} — ${esc(o[2])}</b><span class="tag">${esc(o[13])}</span></div>
+  <div class="muted">${esc(new Date(o[1]).toLocaleString('ar-EG'))} · ${esc(o[4])} ${esc(o[5])} ${esc(o[6])}</div>
+  <pre>${esc(o[8])}</pre>${o[7]?`<div>📝 ${esc(o[7])}</div>`:''}
+  <b class="price">${esc(o[11])} جنيه</b> <span class="muted">${esc(o[12])}</span>
+  <div class="row"><a class="btn grn" target="_blank" href="${wa(o[3])}">💬 واتساب</a><a class="btn" href="tel:0${esc(String(o[3]).replace(/\D/g,'').slice(-10))}">📞 اتصال</a><button data-a="copy">📋 نسخ</button><button data-a="print">🖨️ طباعة</button></div>
+  <div class="row"><select class="st">${opts(OS,o[13])}</select><input class="note" placeholder="ملاحظة للعميل" value="${esc(o[14])}"><button class="pri" data-a="status">✓ حفظ الحالة</button></div></div>`}
+
+function list(){
+  const L=$('#list');if(!L)return;let h='';
+  if(view==='products')h='<div class="grid">'+products.filter(p=>match(p.name,p.cat)&&(!filter||p.cat===filter)).map(p=>`<div class="card" data-id="${esc(p.id)}">
+    <div class="pimg" ${/^(https:|data:image)/.test(p.img)?`style="background-image:url('${esc(encodeURI(p.img).replace(/'/g,'%27'))}')"`:''}>${p.img?'':'📦'}</div>
+    <b>${esc(p.name)}</b><div class="muted">${esc(p.cat)}</div><div class="price">${esc(p.price)} جنيه</div>
+    <div class="row"><button class="pri" data-a="edit">✏️ تعديل</button><button data-a="dup">📑 نسخ</button><button class="red" data-a="del">🗑️ حذف</button></div></div>`).join('')+'</div>';
+  if(view==='orders')h=orders.filter(o=>match(o[0],o[2],o[3])&&(!filter||o[13]===filter)).map(orderCard).join('');
+  if(view==='customers')h='<div class="grid">'+customers().filter(c=>match(c.name,c.phone)).map(c=>`<div class="card"><b>${esc(c.name)}</b><div class="muted">${esc(c.phone)} · ${esc(c.gov)}</div><div>${c.n} طلب · <span class="price">${c.total} جنيه</span></div>
+    <div class="row"><a class="btn grn" target="_blank" href="${wa(c.phone)}">💬 واتساب</a><button data-a="his" data-p="${esc(c.phone)}">🛒 طلباته</button></div></div>`).join('')+'</div>';
+  if(view==='returns')h=returns.filter(r=>match(r[0],r[2],r[3],r[4])).map(r=>`<div class="card order" data-id="${esc(r[0])}" data-k="returns">
+    <div class="head"><b>${esc(r[0])} — ${esc(r[3])}</b><span class="tag">${esc(r[8])}</span></div><div>الطلب ${esc(r[2])} · ${esc(r[5])}</div><div class="muted">${esc(r[6])} ${esc(r[7])}</div>
+    <div class="row"><a class="btn grn" target="_blank" href="${wa(r[4])}">💬 واتساب</a></div>
+    <div class="row"><select class="st">${opts(RS,r[8])}</select><input class="note" placeholder="ملاحظة للعميل" value="${esc(r[9])}"><button class="pri" data-a="status">✓ حفظ الحالة</button></div></div>`).join('');
+  L.innerHTML=h&&h!=='<div class="grid"></div>'?h:empty('لا توجد بيانات');
+}
+function render(){
+  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===view));
+  const V=$('#view');
+  if(view==='home'){
+    const sales=live().reduce((s,o)=>s+(Number(o[11])||0),0),fresh=orders.filter(o=>o[13]==='جديد');
+    V.innerHTML=`<div class="stats">${[['📦 المنتجات',products.length],['🛒 الطلبات',orders.length],['🆕 طلبات جديدة',fresh.length],['💰 المبيعات (جنيه)',sales],['👥 عملاء طلبوا',customers().length],['↩️ المرتجعات',returns.length]].map(s=>`<div class="stat"><span>${s[0]}</span><b>${s[1]}</b></div>`).join('')}</div>
+    <p class="muted">الأرقام من آخر 100 طلب</p>
+    <div class="bar"><button class="pri" data-a="add">➕ منتج جديد</button><button data-a="go" data-v="orders">🛒 كل الطلبات</button><button data-a="csv">⬇️ تنزيل الطلبات Excel</button>${/^https:/.test(info.url)?`<a class="btn grn" target="_blank" href="${esc(info.url)}">📊 فتح جوجل شيت</a>`:''}</div>
+    <h3>أحدث الطلبات الجديدة</h3><div style="margin-top:10px">${fresh.slice(0,5).map(orderCard).join('')||empty('لا توجد طلبات جديدة')}</div>`;
+  }else if(view==='settings'){
+    V.innerHTML=`<div class="card" style="margin-top:16px"><h3>⚙️ ربط المتجر</h3>
+    <label>رابط السيرفر (ينتهي بـ /exec)<input id="api" dir="ltr" value="${esc(API)}"></label>
+    <label>كلمة سر البائع (ADMIN_KEY)<input id="key" type="password" dir="ltr" value="${esc(KEY)}"></label>
+    <div class="row"><button class="pri" data-a="test">🔌 حفظ وفحص الاتصال</button><button class="yel" data-a="cfg">⬇️ تنزيل config.js للمتجر</button></div>
+    <p class="muted" style="margin-top:12px">${cfgApi&&cfgApi===API?'✅ صفحة العميل تستخدم نفس الرابط':'⚠️ الرابط هنا مختلف عن config.js. نزّل config.js وارفعه على GitHub حتى تتصل صفحة العميل'}</p></div>`;
+  }else{
+    const names={products:'المنتجات',orders:'الطلبات',customers:'العملاء',returns:'المرتجعات'};
+    let x='';
+    if(view==='products')x=`<select id="f"><option value="">كل الأقسام</option>${[...new Set(products.map(p=>p.cat))].map(c=>`<option ${c===filter?'selected':''}>${esc(c)}</option>`).join('')}</select><button class="pri" data-a="add">➕ منتج جديد</button>`;
+    if(view==='orders')x=`<select id="f"><option value="">كل الحالات</option>${opts(OS,filter)}</select><button data-a="csv">⬇️ Excel</button>`;
+    V.innerHTML=`<h2 style="margin-top:18px">${names[view]}</h2>`+searchBar(x);list();
+  }
+}
+let editing=null;
+function openForm(p,copy){
+  const f=$('#form');f.reset();editing=copy?null:p;
+  $('#dlgTitle').textContent=editing?'✏️ تعديل منتج':'➕ منتج جديد';
+  if(p)['name','price','cat','desc','img'].forEach(k=>f.elements[k].value=p[k]??'');
+  $('#cats').innerHTML=[...new Set(products.map(p=>p.cat))].map(c=>`<option value="${esc(c)}">`).join('');
+  $('#dlg').showModal();
+}
+const shrink=file=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>{const k=Math.min(1,900/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(i,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',.82))};i.onerror=()=>no(new Error('الملف ليس صورة صالحة'));i.src=URL.createObjectURL(file)});
+function download(name,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));a.download=name;a.click()}
+const cell=v=>{let t=String(v??'');if(/^[=+\-@]/.test(t))t="'"+t;return '"'+t.replace(/"/g,'""')+'"'};
+
+$('#form').onsubmit=async e=>{
+  e.preventDefault();const f=e.target.elements,b=$('#saveBtn');b.disabled=true;b.textContent='⏳ جاري الحفظ…';
+  try{
+    const img=f.file.files[0]?await shrink(f.file.files[0]):f.img.value.trim();
+    await call({action:'saveProduct',product:{id:editing&&editing.id,name:f.name.value.trim(),price:f.price.value,cat:f.cat.value.trim(),desc:f.desc.value,img}});
+    $('#dlg').close();toast('تم الحفظ، وظهر في المتجر ✓');await load();
+  }catch(err){toast(why(err))}
+  b.disabled=false;b.textContent='💾 حفظ المنتج';
+};
+$('#cancel').onclick=()=>$('#dlg').close();
+$('#nav').onclick=e=>{const v=e.target.dataset.v;if(v){view=v;q=filter='';render()}};
+$('#view').addEventListener('input',e=>{if(e.target.id==='q'){q=e.target.value;list()}if(e.target.id==='f'){filter=e.target.value;list()}});
+$('#view').onclick=async e=>{
+  const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,card=b.closest('[data-id]');
+  const p=card&&products.find(x=>String(x.id)===card.dataset.id);
+  try{
+    if(a==='add')openForm();
+    if(a==='edit')openForm(p);
+    if(a==='dup')openForm(p,true);
+    if(a==='del'&&confirm('حذف «'+p.name+'» نهائياً؟')){await call({action:'deleteProduct',id:p.id});toast('تم الحذف ✓');await load()}
+    if(a==='go'){view=b.dataset.v;q=filter='';render()}
+    if(a==='his'){view='orders';filter='';q=b.dataset.p.slice(1);render()}
+    if(a==='status'){b.disabled=true;await call({action:'setStatus',kind:card.dataset.k,id:card.dataset.id,status:card.querySelector('.st').value,note:card.querySelector('.note').value});toast('تم حفظ الحالة ✓');await load()}
+    if(a==='copy'||a==='print'){const o=orders.find(x=>String(x[0])===card.dataset.id),t=[o[0],o[2],o[3],[o[4],o[5],o[6]].join(' - '),o[8],'الإجمالي: '+o[11]+' جنيه'].join('\n');
+      if(a==='copy'){await navigator.clipboard.writeText(t);toast('تم النسخ ✓')}
+      else{const w=open('','_blank');w.document.write('<pre dir="rtl" style="font:18px Tahoma;white-space:pre-wrap">'+esc(t)+'</pre>');w.document.close();w.print()}}
+    if(a==='csv')download('orders.csv','\ufeff'+[['رقم الطلب','التاريخ','الاسم','الموبايل','المنتجات','الإجمالي','الحالة'],...orders.map(o=>[o[0],o[1],o[2],o[3],o[8],o[11],o[13]])].map(r=>r.map(cell).join(',')).join('\n'));
+    if(a==='test'){API=$('#api').value.trim();KEY=$('#key').value;set('store_api',API);set('store_key',KEY);await load()}
+    if(a==='cfg'){const u=$('#api').value.trim();if(!goodUrl(u))return toast('الصق رابط /exec الصحيح أولاً');download('config.js',`window.API_URL = ${JSON.stringify(u)};\nwindow.STORE_URL = ${JSON.stringify(STORE)};\n`)}
+  }catch(err){toast(why(err));b.disabled=false}
+};
+$('#storeLink').href=STORE;
+$('#copyStore').onclick=()=>navigator.clipboard.writeText(STORE).then(()=>toast('تم نسخ رابط المتجر ✓'),()=>toast(STORE));
+$('#reload').onclick=load;
+addEventListener('hashchange',()=>{takeKey();load()});
+takeKey();if(!goodUrl(API)||!KEY)view='settings';render();load();
+</script>
+</body>
+</html>
