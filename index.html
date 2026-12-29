@@ -250,7 +250,7 @@ const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const norm = s => String(s).toLowerCase().replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').trim();
 function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';setTimeout(()=>e.style.display='none',2200)}
 
-function thumb(p){return p.img?`<img src="${p.img}" alt="${esc(p.name)}">`:(p.emoji||'🛍️')}
+function thumb(p){return p.img?`<img src="${esc(p.img)}" alt="" referrerpolicy="no-referrer" loading="lazy" onerror="this.outerHTML='🛍️'">`:(p.emoji||'🛍️')}
 
 function renderHome(){
   const list = products.filter(p=>{
@@ -347,7 +347,7 @@ function statusHTML(o){
   const hint=(t,bg)=>`<p class="hint" style="background:${bg};border-radius:12px;padding:10px 14px;margin:14px 0">${t}</p>`;
   const wa=`<a class="buy go wa" target="_blank" rel="noopener" href="${waLink(o)}">📲 إرسال الطلب على واتساب</a>`;
   if(!CLOUD)return hint('لإتمام الطلب أرسل تفاصيله لنا على واتساب بالضغط على الزر، حتى نبدأ تجهيزه.','#fff6d6')+wa;
-  if(o.sent===true)return hint('✓ تم إرسال طلبك إلى المتجر وسنتواصل معك قريباً.','#e3f8e8');
+  if(o.sent===true)return hint('✓ وصل طلبك للمتجر، وهو الآن <b>بانتظار تأكيد التحويل</b>. ابعت صورة التحويل على واتساب لتسريع التأكيد.','#fff6d6')+wa;
   if(o.sent===false)return hint('تعذر إرسال الطلب تلقائياً الآن وسنعيد المحاولة. لتأكيده فوراً أرسله عبر واتساب:'+(o.err?'<br><small dir="ltr">'+esc(o.err)+'</small>':''),'#fff6d6')+wa;
   return hint('جارٍ إرسال طلبك للمتجر…','#fff6d6');
 }
@@ -406,7 +406,7 @@ $('#accBtn').onclick=()=>openAccount(!user);
 
 /* ===== Cart ===== */
 const OWNER_WA='201213394266'; // رقم استلام الطلبات على واتساب
-const SHIP=20, PAY_NUMBER='01213394266'; // غيّر الرقم لرقم محفظتك
+const SHIP=20, DEPOSIT=50, PAY_NUMBER='01213394266'; // غيّر الرقم لرقم محفظتك
 const GOVS=['القاهرة','الجيزة','الإسكندرية','القليوبية','الشرقية','الدقهلية','الغربية','المنوفية','البحيرة','كفر الشيخ','دمياط','بورسعيد','الإسماعيلية','السويس','الفيوم','بني سويف','المنيا','أسيوط','سوهاج','قنا','الأقصر','أسوان','مطروح','شمال سيناء','جنوب سيناء','البحر الأحمر','الوادي الجديد'];
 let cart = (()=>{try{return JSON.parse(localStorage.getItem('store_cart'))||[]}catch(e){return []}})();
 const money = n => Number(n).toLocaleString('ar-EG')+' جنيه';
@@ -432,6 +432,7 @@ function waLink(o){
   const pay={cod:'الدفع عند الاستلام',card:'بطاقة بنكية',wallet:'محفظة إلكترونية / إنستاباي'}[o.pay];
   const L=['🛒 طلب جديد '+o.id,'','الاسم: '+o.name,'الموبايل: '+o.phone,'العنوان: '+o.gov+' - '+o.city+' - '+o.addr];
   if(o.note)L.push('ملاحظات: '+o.note);
+  if(o.sender)L.push('حوّلت '+money(o.pay==='cod'?Math.min(DEPOSIT,o.total):o.total)+' من: '+o.sender);
   L.push('','المنتجات:',...o.items.map(i=>'• '+i.name+' × '+i.qty+' = '+money(i.price*i.qty)),'',
     'المجموع: '+money(o.sub),'الشحن: '+money(o.ship),'الإجمالي: '+money(o.total),'طريقة الدفع: '+pay);
   return 'https://wa.me/'+OWNER_WA+'?text='+encodeURIComponent(L.join('\n'));
@@ -486,20 +487,12 @@ function renderCheckout(){
     <label>ملاحظات (اختياري)<textarea id="cNote" rows="2"></textarea></label>
 
     <h3>طريقة الدفع</h3>
-    <label class="pay"><input type="radio" name="pay" value="cod" checked> 💵 الدفع عند الاستلام</label>
-    ${window.ENABLE_CARD?`
-    <label class="pay"><input type="radio" name="pay" value="card"> 💳 بطاقة بنكية</label>
-    <div class="payx" id="payCard">
-      <label>رقم البطاقة<input id="cardNum" inputmode="numeric" maxlength="19" placeholder="0000 0000 0000 0000" pattern="[0-9 ]{16,19}"></label>
-      <div class="two"><label>تاريخ الانتهاء<input id="cardExp" placeholder="MM/YY" maxlength="5" pattern="(0[1-9]|1[0-2])/[0-9]{2}"></label>
-      <label>CVV<input id="cardCvv" inputmode="numeric" maxlength="4" pattern="[0-9]{3,4}"></label></div>
-      <p class="note">نموذج تجريبي: لا يتم حفظ بيانات البطاقة ولا خصم أي مبلغ. للدفع الفعلي اربط الموقع ببوابة دفع مثل Paymob أو Fawry.</p>
-    </div>
-    `:''}
-    <label class="pay"><input type="radio" name="pay" value="wallet"> 📱 محفظة إلكترونية / إنستاباي</label>
-    <div class="payx" id="payWallet"><p style="margin-top:12px">حوّل الإجمالي <b>${money(t.total)}</b> على رقم المحفظة:</p>
+    <label class="pay"><input type="radio" name="pay" value="cod" checked> 💵 الدفع عند الاستلام (بعربون ${money(Math.min(DEPOSIT,t.total))})</label>
+    <label class="pay"><input type="radio" name="pay" value="wallet"> 📱 محفظة إلكترونية / إنستاباي (المبلغ كله)</label>
+    <div class="payx on"><p style="margin-top:12px">حوّل الآن <b id="dueNow">${money(Math.min(DEPOSIT,t.total))}</b> على الرقم:</p>
       <div class="walnum"><b dir="ltr">${PAY_NUMBER}</b><button type="button" id="copyNum">نسخ الرقم</button></div>
-      <p class="note">بعد التحويل اضغط تأكيد الطلب، وسنتواصل معك لتأكيد التحويل.</p></div>
+      <label>الرقم أو حساب إنستاباي الذي حوّلت منه<input id="cSender" required minlength="5" maxlength="60" dir="ltr"></label>
+      <p class="note">طلبك لا يتم تجهيزه إلا بعد أن يتأكد البائع من وصول التحويل.</p></div>
 
     <button class="buy go" type="submit">تأكيد الطلب · ${money(t.total)}</button>
   </form>
@@ -510,15 +503,9 @@ function renderCheckout(){
 
   if(user){$('#cName').value=user.name||'';$('#cPhone').value=user.phone||'';$('#cGov').value=user.gov||'';$('#cCity').value=user.city||'';$('#cAddr').value=user.addr||''}
   $('#copyNum').onclick=()=>{navigator.clipboard?navigator.clipboard.writeText(PAY_NUMBER).then(()=>toast('تم نسخ الرقم'),()=>toast(PAY_NUMBER)):toast(PAY_NUMBER)};
-  const card=['#cardNum','#cardExp','#cardCvv'].map(x=>$(x)).filter(Boolean);
   document.querySelectorAll('input[name=pay]').forEach(r=>r.onchange=()=>{
-    const v=document.querySelector('input[name=pay]:checked').value;
-    if($('#payCard'))$('#payCard').classList.toggle('on',v==='card');
-    $('#payWallet').classList.toggle('on',v==='wallet');
-    card.forEach(c=>c.required=v==='card');
+    $('#dueNow').textContent=money(r.value==='cod'?Math.min(DEPOSIT,t.total):t.total);
   });
-  if($('#cardExp'))$('#cardExp').oninput=e=>{let v=e.target.value.replace(/\D/g,'').slice(0,4);if(v.length>2)v=v.slice(0,2)+'/'+v.slice(2);e.target.value=v};
-  if($('#cardNum'))$('#cardNum').oninput=e=>{e.target.value=e.target.value.replace(/\D/g,'').slice(0,16).replace(/(.{4})/g,'$1 ').trim()};
 
   $('#coForm').onsubmit=e=>{
     e.preventDefault();
@@ -527,6 +514,7 @@ function renderCheckout(){
       name:$('#cName').value.trim(),phone:$('#cPhone').value,gov:$('#cGov').value,
       city:$('#cCity').value.trim(),addr:$('#cAddr').value.trim(),note:$('#cNote').value.trim(),
       pay:document.querySelector('input[name=pay]:checked').value,
+      sender:$('#cSender').value.trim(),
       items:items.map(({p,qty})=>({id:p.id,name:p.name,price:Number(p.price),qty})),...t
     };
     user={...(user||{}),name:order.name,phone:order.phone,gov:order.gov,city:order.city,addr:order.addr};saveUser();
@@ -591,7 +579,7 @@ function historyHTML(h){
 }
 function orderCard(r){
   return `<div class="ocard"><div class="ohead"><b dir="ltr">${esc(r.id)}</b><span class="badge">${esc(r.status)}</span></div>
-    <p class="muted">${fmtDate(r.date)} · الإجمالي ${money(r.total)}</p>${timeline(r.status)}${r.history?historyHTML(r.history):(r.note?`<p class="onote">💬 ${esc(r.note)}</p>`:'')}
+    <p class="muted">${fmtDate(r.date)} · الإجمالي ${money(r.total)}</p>${r.payState?`<p class="onote">💳 ${esc(r.payState)} (${money(r.due)})</p>`:''}${timeline(r.status)}${r.history?historyHTML(r.history):(r.note?`<p class="onote">💬 ${esc(r.note)}</p>`:'')}
     <pre class="oitems">${esc(r.items)}</pre>
     ${(r.returns||[]).map(x=>`<p class="rline">↩ استرجاع <b dir="ltr">${esc(x.id)}</b> (${esc(x.item)}): <span class="badge">${esc(x.status)}</span>${x.note?' — '+esc(x.note):''}</p>`).join('')}
     <a class="edit" style="display:inline-block;margin-top:10px;padding:6px 18px" href="#returns" data-ret="${esc(r.id)}">طلب استرجاع</a></div>`;
