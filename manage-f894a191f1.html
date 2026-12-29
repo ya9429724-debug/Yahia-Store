@@ -122,6 +122,8 @@ function orderCard(o){return `<div class="card order" data-id="${esc(o[0])}" dat
   <div class="muted">${esc(new Date(o[1]).toLocaleString('ar-EG'))} · ${esc(o[4])} ${esc(o[5])} ${esc(o[6])}</div>
   <pre>${esc(o[8])}</pre>${o[7]?`<div>📝 ${esc(o[7])}</div>`:''}
   <b class="price">${esc(o[11])} جنيه</b> <span class="muted">${esc(o[12])}</span>
+  ${o[17]?`<pre>💳 ${esc(o[17])}\nالمطلوب تحويله: ${esc(o[18])} جنيه — من: ${esc(o[19])}</pre>`:''}
+  ${o[17]&&o[17]!=='تم تأكيد التحويل'?`<div class="row"><button class="grn" data-a="payok">✅ تأكيد وصول التحويل</button><button class="red" data-a="payno">✗ التحويل لم يصل</button></div>`:''}
   <div class="row"><a class="btn grn" target="_blank" href="${wa(o[3])}">💬 واتساب</a><a class="btn" href="tel:0${esc(String(o[3]).replace(/\D/g,'').slice(-10))}">📞 اتصال</a><button data-a="copy">📋 نسخ</button><button data-a="print">🖨️ طباعة</button></div>
   <div class="row"><select class="st">${opts(OS,o[13])}</select><input class="note" placeholder="ملاحظة للعميل" value="${esc(o[14])}"><button class="pri" data-a="status">✓ حفظ الحالة</button></div></div>`}
 
@@ -145,7 +147,7 @@ function render(){
   const V=$('#view');
   if(view==='home'){
     const sales=live().reduce((s,o)=>s+(Number(o[11])||0),0),fresh=orders.filter(o=>o[13]==='جديد');
-    V.innerHTML=`<div class="stats">${[['📦 المنتجات',products.length],['🛒 الطلبات',orders.length],['🆕 طلبات جديدة',fresh.length],['💰 المبيعات (جنيه)',sales],['👥 عملاء طلبوا',customers().length],['↩️ المرتجعات',returns.length]].map(s=>`<div class="stat"><span>${s[0]}</span><b>${s[1]}</b></div>`).join('')}</div>
+    V.innerHTML=`<div class="stats">${[['📦 المنتجات',products.length],['🛒 الطلبات',orders.length],['🆕 طلبات جديدة',fresh.length],['💳 تحويلات تنتظر التأكيد',orders.filter(o=>o[17]==='بانتظار تأكيد التحويل'&&o[13]!=='ملغي').length],['💰 المبيعات (جنيه)',sales],['👥 عملاء طلبوا',customers().length],['↩️ المرتجعات',returns.length]].map(s=>`<div class="stat"><span>${s[0]}</span><b>${s[1]}</b></div>`).join('')}</div>
     <p class="muted">الأرقام من آخر 100 طلب</p>
     <div class="bar"><button class="pri" data-a="add">➕ منتج جديد</button><button data-a="go" data-v="orders">🛒 كل الطلبات</button><button data-a="csv">⬇️ تنزيل الطلبات Excel</button>${/^https:/.test(info.url)?`<a class="btn grn" target="_blank" href="${esc(info.url)}">📊 فتح جوجل شيت</a>`:''}</div>
     <h3>أحدث الطلبات الجديدة</h3><div style="margin-top:10px">${fresh.slice(0,5).map(orderCard).join('')||empty('لا توجد طلبات جديدة')}</div>`;
@@ -198,6 +200,7 @@ $('#view').onclick=async e=>{
     if(a==='go'){view=b.dataset.v;q=filter='';render()}
     if(a==='his'){view='orders';filter='';q=b.dataset.p.slice(1);render()}
     if(a==='status'){b.disabled=true;await call({action:'setStatus',kind:card.dataset.k,id:card.dataset.id,status:card.querySelector('.st').value,note:card.querySelector('.note').value});toast('تم حفظ الحالة ✓');await load()}
+    if((a==='payok'||a==='payno')&&confirm(a==='payok'?'هل راجعت محفظتك وتأكدت أن المبلغ وصل؟':'تسجيل أن التحويل لم يصل؟')){b.disabled=true;await call({action:'confirmPay',id:card.dataset.id,ok:a==='payok'});toast('تم الحفظ ✓');await load()}
     if(a==='copy'||a==='print'){const o=orders.find(x=>String(x[0])===card.dataset.id),t=[o[0],o[2],o[3],[o[4],o[5],o[6]].join(' - '),o[8],'الإجمالي: '+o[11]+' جنيه'].join('\n');
       if(a==='copy'){await navigator.clipboard.writeText(t);toast('تم النسخ ✓')}
       else{const w=open('','_blank');w.document.write('<pre dir="rtl" style="font:18px Tahoma;white-space:pre-wrap">'+esc(t)+'</pre>');w.document.close();w.print()}}
